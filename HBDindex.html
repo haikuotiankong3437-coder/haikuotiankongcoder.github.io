@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HBD</title>
+<style>
+  :root{ --ink:#0f172a; --muted:#64748b; --bg1:#fff7fb; --bg2:#ffffff; --brand:#ff5a8a; --brand2:#7c3aed; --card:#ffffffec; }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, 'Helvetica Neue', Arial, 'Noto Sans';
+    color:var(--ink);
+    background: radial-gradient(1200px 800px at 80% -10%, #ffe6ef 0%, transparent 60%),
+               radial-gradient(1200px 800px at -10% 110%, #e9e5ff 0%, transparent 60%),
+               linear-gradient(180deg, var(--bg1), var(--bg2));}
+  .stage{min-height:100%; display:grid; place-items:center; padding:20px}
+  .card{width:min(900px,94vw); background:var(--card); backdrop-filter: blur(10px); border:1px solid #ffffff90; border-radius:28px; box-shadow:0 12px 36px #00000022; overflow:hidden; position:relative}
+  header{display:none}
+  .scene{position:relative; height:64vh; min-height:420px; display:grid; place-items:center;}
+  .big{font-size:clamp(28px,6vw,56px); font-weight:900; line-height:1.2; text-align:center; margin:0 24px;
+       background:linear-gradient(90deg,var(--brand),var(--brand2)); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .hint{position:absolute; bottom:16px; inset-inline:0; text-align:center; color:#94a3b8; font-size:12px; opacity:.9; user-select:none}
+  .fade{opacity:0; transform:translateY(10px); animation:fadeIn .8s ease forwards}
+  @keyframes fadeIn{to{opacity:1; transform:none}}
+  #fx{position:absolute; inset:0; pointer-events:none}
+  .taplayer{position:absolute; inset:0}
+  .float{position:absolute; top:-10vh; font-size:36px; filter: drop-shadow(0 6px 8px #0001); animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(120vh) rotate(360deg); opacity:1}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="card" role="region" aria-label="沉浸式生日祝福">
+    <div class="scene" id="scene">
+      <canvas id="fx"></canvas>
+      <h1 class="big fade" id="line">Hi，HX。</h1>
+      <div class="hint" id="hint">轻触屏幕继续 ▸</div>
+      <div class="taplayer" id="tap"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const scenes = [
+  { text: 'Hi，HX', effect: 'none' },
+  { text: 'happy birthday to you!', effect: 'confetti' },
+  { text: '天天开心', effect: 'cakes' },
+  { text: '钱包鼓鼓', effect: 'money' },
+  { text: '烦恼少少', effect: 'smiles' },
+  { text: '感谢帮助！', effect: 'random' }
+];
+
+let idx = 0;
+const line = document.getElementById('line');
+const hint = document.getElementById('hint');
+const tap = document.getElementById('tap');
+
+function setScene(i){
+  idx = Math.max(0, Math.min(scenes.length-1, i));
+  const s = scenes[idx];
+  line.textContent = s.text;
+  line.classList.remove('fade'); void line.offsetWidth; line.classList.add('fade');
+  hint.textContent = '轻触屏幕继续 ▸';
+  clearFX();
+  switch(s.effect){
+    case 'confetti': fireworks(); break;
+    case 'cakes': fallEmojis(['🎂','🍰']); break;
+    case 'money': fallEmojis(['💸','💵','💰']); break;
+    case 'smiles': fallEmojis(['😊','😄','🙂','😺']); break;
+    case 'random': fallEmojis(['✨','⭐️','🌟','🎈','🪄']); break;
+    default: break;
+  }
+}
+
+tap.addEventListener('click', ()=>{ idx===scenes.length-1? setScene(0): setScene(idx+1); });
+
+const cvs = document.getElementById('fx');
+const ctx = cvs.getContext('2d');
+let W,H; let raf; let particles=[];
+function resize(){ const r=document.getElementById('scene').getBoundingClientRect(); cvs.width=r.width; cvs.height=r.height; W=cvs.width; H=cvs.height; }
+window.addEventListener('resize',resize); resize();
+
+function fireworks(){
+  const bursts=4+Math.floor(Math.random()*3);
+  for(let b=0;b<bursts;b++){
+    const cx=W*(0.25+0.5*Math.random());
+    const cy=H*(0.25+0.45*Math.random());
+    const N=120+Math.floor(Math.random()*80);
+    for(let k=0;k<N;k++) particles.push(makeConfetti(cx,cy));
+  }
+  if(!raf) loop();
+}
+
+function makeConfetti(x,y){
+  const a=Math.random()*Math.PI*2;
+  const spd=2+Math.random()*5;
+  const size=3+Math.random()*4;
+  const hue=Math.floor(Math.random()*360);
+  return {x,y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,w:size,h:size*0.6,rot:Math.random()*Math.PI,vr:(-2+Math.random()*4)*0.08,color:`hsl(${hue} 95% 60%)`,life:80+Math.random()*60};
+}
+
+function loop(){
+  raf=requestAnimationFrame(loop);
+  ctx.clearRect(0,0,W,H);
+  for(const p of particles){p.vx*=0.985; p.vy*=0.985; p.vy+=0.18; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr; p.life-=1;}
+  for(const p of particles){ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.fillStyle=p.color; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); ctx.restore();}
+  particles=particles.filter(p=>p.life>0&&p.y<H+40);
+  if(particles.length===0){cancelAnimationFrame(raf); raf=null;}
+}
+
+function clearFX(){particles=[]; if(raf){cancelAnimationFrame(raf); raf=null;} ctx.clearRect(0,0,W,H); document.querySelectorAll('.float').forEach(n=>n.remove());}
+
+function fallEmojis(arr){ const container=document.getElementById('scene'); const count=26; for(let k=0;k<count;k++) addFloat(container,arr,k*160);} 
+function addFloat(container,choices,delay=0){ const e=document.createElement('div'); e.className='float'; e.textContent=choices[Math.floor(Math.random()*choices.length)]; e.style.left=(8+Math.random()*84)+'vw'; e.style.animationDuration=(6+Math.random()*4)+'s'; e.style.animationDelay=(delay/1000)+'s'; e.style.opacity='0.98'; e.style.transform=`translateY(-10vh) rotate(${(Math.random()*60-30)}deg)`; container.appendChild(e); e.addEventListener('animationend',()=>e.remove());}
+
+setScene(0);
+</script>
+</body>
+</html>
